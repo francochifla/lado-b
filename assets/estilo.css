@@ -776,3 +776,8 @@ dialog.hoja::backdrop { background: rgba(20, 16, 12, 0.45); }
   flex: none; display: grid; place-items: center; width: 56px; height: 40px; border-radius: 6px;
   background: var(--tinta); color: var(--papel); font: 600 13px var(--mono); letter-spacing: 0.1em;
 }
+.vhs-pie { text-align: center; margin-top: 28px; }
+.pasos-atajo { margin: 0; padding-left: 22px; display: grid; gap: 14px; color: var(--tinta-2); }
+.pasos-atajo li::marker { font: 600 14px var(--mono); color: var(--naranja); }
+.pasos-atajo b { color: var(--tinta); font-weight: 600; }
+.pasos-atajo small { color: var(--tinta-3); font-size: 13px; }

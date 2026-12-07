@@ -1,16 +1,18 @@
 // VHS: videos de posteos de X (Twitter) a la galería del iPhone.
 //
-// Todo pasa en la página, sin a-Shell:
-//   link pegado → FxTwitter (o vxTwitter si falla) da los mp4 del posteo
-//   → se bajan acá mismo, en la mejor calidad, con sonido
-//   → el menú de compartir de iOS ofrece "Guardar video" y quedan en Fotos.
+//   link pegado → FxTwitter (o vxTwitter si falla) da los mp4 del posteo,
+//   en la mejor calidad y con sonido
+//   → la página abre el atajo "VHS" con esos links
+//   → el atajo los baja y los guarda en Fotos, y vuelve a la página.
 //
-// iOS solo abre el menú de compartir justo después de un toque, así que los
-// videos se empiezan a bajar apenas se pega el link: cuando se toca
-// "Guardar en Fotos" ya están listos y el menú sale al instante.
+// ¿Por qué un atajo? X no deja que otra página baje sus videos (la página
+// solo puede abrirlos para reproducir), y Safari tampoco puede guardar en
+// Fotos por su cuenta. El atajo no tiene ninguna de las dos trabas.
+// Cómo armarlo: ver abrirInstrucciones() más abajo.
 
-const VERSION = "0.6.0";
+const VERSION = "0.6.1";
 const ARCHIVOS = ["vhs.html", "assets/vhs.js", "assets/estilo.css"];
+const ATAJO = "VHS";
 
 const $ = (sel) => document.querySelector(sel);
 const form = $("#form");
@@ -18,9 +20,15 @@ const entrada = form.link;
 const boton = $("#guardar");
 const estado = $("#estado");
 const tapa = $("#tapa");
+const hoja = $("#hoja");
 const AYUDA = estado.innerHTML;
 
 const esc = (t) => String(t ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+
+const recordar = {
+  leer: (k) => { try { return localStorage.getItem("vhs:" + k); } catch { return null; } },
+  escribir: (k, v) => { try { localStorage.setItem("vhs:" + k, v); } catch {} },
+};
 
 // ------------------------------------------------------------------ link
 
@@ -33,8 +41,7 @@ export function idDePosteo(texto) {
 
 // ------------------------------------------------------------------ videos
 
-// La mejor calidad: el mp4 de más bitrate. FxTwitter ya da ese en url, pero
-// por las dudas se mira la lista de variantes.
+// La mejor calidad: el mp4 de más bitrate.
 function mejorMp4(v) {
   const mp4 = (v.variants || [])
     .filter((x) => x.url && /mp4/.test(x.content_type || x.url))
@@ -53,7 +60,7 @@ async function desdeFx(id) {
   const lista = d.tweet?.media?.videos || [];
   return {
     autor: d.tweet?.author?.screen_name || "",
-    videos: lista.map((v) => ({ url: mejorMp4(v), tapa: v.thumbnail_url })).filter((v) => v.url),
+    videos: lista.map(mejorMp4).filter(Boolean),
   };
 }
 
@@ -62,7 +69,7 @@ async function desdeVx(id) {
   const lista = (d.media_extended || []).filter((m) => m.type === "video" || m.type === "gif");
   return {
     autor: d.user_screen_name || "",
-    videos: lista.map((m) => ({ url: m.url, tapa: m.thumbnail_url })).filter((v) => v.url),
+    videos: lista.map((m) => m.url).filter(Boolean),
   };
 }
 
@@ -79,25 +86,6 @@ export async function videosDelPosteo(id) {
     }
   }
   throw sinVideo ? new Error("sin video") : fallo;
-}
-
-// Baja un mp4 entero avisando cuántos MB van.
-async function bajar(url, alAvanzar) {
-  const r = await fetch(url);
-  if (!r.ok) throw new Error(`${r.status}`);
-  const total = Number(r.headers.get("content-length")) || 0;
-  if (!r.body) return r.blob();
-  const lector = r.body.getReader();
-  const partes = [];
-  let van = 0;
-  for (;;) {
-    const { done, value } = await lector.read();
-    if (done) break;
-    partes.push(value);
-    van += value.length;
-    alAvanzar(van, total);
-  }
-  return new Blob(partes, { type: "video/mp4" });
 }
 
 // ------------------------------------------------------------------ pantalla
@@ -146,128 +134,81 @@ function avisar(texto, ms = 2600) {
   relojAviso = setTimeout(() => el.remove(), ms);
 }
 
-const mb = (n) => (n / 1e6).toFixed(n < 1e7 ? 1 : 0);
+const cuantos = (n) => (n === 1 ? "1 video" : `${n} videos`);
 
-// ------------------------------------------------------------------ preparar
+// ------------------------------------------------------------------ leer
 
-// El trabajo del link actual: { id, promesa, archivos, error, links }.
+// El posteo del link actual: { id, promesa, videos, autor, error }.
 let actual = null;
 
-function preparar(id) {
+function leer(id) {
   if (actual?.id === id) return actual;
-  const trabajo = { id, archivos: null, error: null, links: [] };
-  actual = trabajo;
-  const vigente = () => actual === trabajo;
+  const posteo = { id, videos: null, autor: "", error: null };
+  actual = posteo;
+  const vigente = () => actual === posteo;
   pintar("Buscando el video…", "X", true);
   decir("Leyendo el posteo…");
 
-  trabajo.promesa = (async () => {
-    let datos;
-    try {
-      datos = await videosDelPosteo(id);
-    } catch (e) {
-      throw new Error(e?.message === "sin video"
-        ? "Ese posteo no tiene video."
-        : "No pude leer el posteo. Fijate que sea público y que el link esté completo.");
-    }
-    trabajo.links = datos.videos.map((v) => v.url);
-    const n = datos.videos.length;
-    const nombre = datos.autor ? "@" + datos.autor : "Posteo de X";
-    if (vigente()) pintar(nombre, n === 1 ? "1 video" : `${n} videos`, true);
-
-    const archivos = [];
-    for (const [i, v] of datos.videos.entries()) {
-      const blob = await bajar(v.url, (van, total) => {
-        if (!vigente()) return;
-        const cual = n > 1 ? `Video ${i + 1} de ${n}: ` : "Bajando: ";
-        decir(cual + (total ? `${Math.round((van / total) * 100)}% · ${mb(total)} MB` : `${mb(van)} MB`));
-      }).catch(() => {
-        throw new Error("No pude bajar el video.");
-      });
-      const sufijo = n > 1 ? `-${i + 1}` : "";
-      archivos.push(new File([blob], `x-${id}${sufijo}.mp4`, { type: "video/mp4" }));
-    }
-    return { archivos, nombre };
-  })().then(
-    ({ archivos, nombre }) => {
-      trabajo.archivos = archivos;
+  posteo.promesa = videosDelPosteo(id).then(
+    ({ videos, autor }) => {
+      Object.assign(posteo, { videos, autor });
       if (!vigente()) return;
-      const total = archivos.reduce((a, f) => a + f.size, 0);
-      pintar(nombre, `${archivos.length === 1 ? "1 video" : archivos.length + " videos"} · ${mb(total)} MB`);
-      decir("Listo. Tocá <b>Guardar en Fotos</b> y después <b>Guardar video</b>.");
-      boton.textContent = archivos.length > 1 ? `Guardar ${archivos.length} videos en Fotos` : "Guardar en Fotos";
+      pintar(autor ? "@" + autor : "Posteo de X", cuantos(videos.length));
+      decir(`Listo: ${cuantos(videos.length)} en la mejor calidad. Tocá <b>Guardar en Fotos</b>.`);
+      boton.textContent = videos.length > 1 ? `Guardar ${videos.length} videos en Fotos` : "Guardar en Fotos";
     },
     (e) => {
-      trabajo.error = e;
+      posteo.error = e?.message === "sin video"
+        ? "Ese posteo no tiene video."
+        : "No pude leer el posteo. Fijate que sea público y que el link esté completo.";
       if (!vigente()) return;
       pintar("Sin video", "X");
-      const abrir = trabajo.links.length
-        ? ` <a class="enlace" href="${esc(trabajo.links[0])}" target="_blank" rel="noopener">Abrir el video</a> y guardalo desde ahí.`
-        : "";
-      decir(esc(e.message) + abrir, true);
+      decir(esc(posteo.error), true);
     },
   );
-  return trabajo;
+  return posteo;
 }
 
 // ------------------------------------------------------------------ guardar
 
-function descargarSueltos(archivos) {
-  for (const f of archivos) {
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(f);
-    a.download = f.name;
-    document.body.append(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(a.href), 60000);
-  }
+// El atajo recibe los links de los mp4, uno por renglón, y al terminar
+// vuelve acá con #guardado=N (o #fallo si algo salió mal).
+function linkAtajo(videos) {
+  const aca = location.origin + location.pathname;
+  const p = new URLSearchParams({
+    name: ATAJO,
+    input: "text",
+    text: videos.join("\n"),
+    "x-success": `${aca}#guardado=${videos.length}`,
+    "x-cancel": aca,
+    "x-error": `${aca}#fallo`,
+  });
+  return "shortcuts://x-callback-url/run-shortcut?" + p.toString().replace(/\+/g, "%20");
 }
 
-// Tiene que llamarse sin esperas desde el toque: si no, iOS no abre el menú.
-async function guardar(archivos) {
-  if (navigator.canShare?.({ files: archivos })) {
-    try {
-      await navigator.share({ files: archivos });
-      decir("Guardado. Ya está en <b>Fotos</b>. Pegá otro link cuando quieras.");
-      return true;
-    } catch (e) {
-      if (e.name === "AbortError") {
-        decir("Cancelado. Tocá <b>Guardar en Fotos</b> de nuevo y elegí <b>Guardar video</b>.");
-        return true;
-      }
-      if (e.name === "NotAllowedError") return false; // se perdió el toque: hace falta otro
-      throw e;
-    }
-  }
-  descargarSueltos(archivos);
-  decir("Descargado.");
-  return true;
+function guardar(posteo) {
+  if (!recordar.leer("atajo")) return abrirInstrucciones(posteo);
+  decir("Abriendo Atajos… Si Safari pregunta, tocá <b>Abrir</b>.");
+  location.href = linkAtajo(posteo.videos);
 }
 
 form.addEventListener("submit", async (e) => {
   e.preventDefault();
   const id = idDePosteo(entrada.value);
   if (!id) return avisar("Ese no es un link de un posteo de X. En X tocá Compartir → Copiar enlace.", 4500);
-  const trabajo = preparar(id);
-  if (trabajo.archivos) return guardar(trabajo.archivos);
-
+  const posteo = leer(id);
   boton.disabled = true;
   try {
-    await trabajo.promesa;
+    await posteo.promesa;
   } finally {
     boton.disabled = false;
   }
-  if (!trabajo.archivos || actual !== trabajo) return;
-  // Si bajó rápido, iOS todavía acepta abrir el menú; si no, queda un toque más.
-  if (!(await guardar(trabajo.archivos).catch(() => false))) {
-    decir("Listo. Tocá <b>Guardar en Fotos</b> y después <b>Guardar video</b>.");
-  }
+  if (posteo.videos && actual === posteo) guardar(posteo);
 });
 
 function alCambiarLink() {
   const id = idDePosteo(entrada.value);
-  if (id) preparar(id);
+  if (id) leer(id);
   else if (!entrada.value.trim()) {
     actual = null;
     pintar("Tu próximo video", "X");
@@ -289,6 +230,44 @@ $("#pegar").addEventListener("click", async () => {
   }
 });
 
+// ------------------------------------------------------------------ atajo
+
+// Se arma una sola vez. Son cuatro acciones y ninguna se escribe a mano
+// salvo el nombre.
+function abrirInstrucciones(posteo = null) {
+  hoja.innerHTML = `
+    <header class="hoja-cabeza">
+      <h2>Una sola vez: el atajo VHS</h2>
+      <button class="icono" data-cerrar aria-label="Cerrar"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    </header>
+    <div class="hoja-cuerpo">
+      <p class="nota">X no deja que una página baje sus videos, y Safari no puede guardar en Fotos. Un atajo de iOS sí: lo armás una vez (un minuto) y desde ahí cada video va directo a tu galería, sin tocar nada más.</p>
+      <ol class="pasos-atajo">
+        <li>Abrí la app <b>Atajos</b> → <b>+</b>. Arriba, tocá el nombre y ponele <b>VHS</b> (así, en mayúsculas).</li>
+        <li>Agregá <b>Dividir texto</b>. Tocá <i>Texto</i> y elegí <b>Entrada del atajo</b>. Dejá <b>Nuevas líneas</b>.</li>
+        <li>Agregá <b>Repetir con cada</b>. Queda sobre <b>Texto dividido</b>.</li>
+        <li>Adentro del Repetir, agregá <b>Obtener contenido de URL</b> (queda con <b>Elemento de repetición</b>).</li>
+        <li>Abajo, todavía adentro, agregá <b>Guardar en álbum de fotos</b>. Queda con <b>Contenido de la URL</b> → <b>Recientes</b>.</li>
+        <li>Tocá <b>OK</b>. La primera vez que lo uses, iOS pide permiso para Fotos y para conectarse a twimg.com: tocá <b>Permitir siempre</b>.</li>
+      </ol>
+    </div>
+    <footer class="hoja-pie">
+      <button class="boton primario ancho" data-listo>Ya lo armé${posteo ? ": guardar" : ""}</button>
+    </footer>`;
+  hoja.querySelector("[data-cerrar]").onclick = () => hoja.close();
+  hoja.querySelector("[data-listo]").onclick = () => {
+    recordar.escribir("atajo", "1");
+    hoja.close();
+    if (posteo?.videos) guardar(posteo);
+  };
+  if (!hoja.open) hoja.showModal();
+}
+
+hoja.addEventListener("click", (e) => {
+  if (e.target === hoja) hoja.close();
+});
+$("#como").addEventListener("click", () => abrirInstrucciones());
+
 // ------------------------------------------------------------------ arranque
 
 async function versionPublicada() {
@@ -308,6 +287,28 @@ function yaSeIntento(version) {
   return false;
 }
 
+function alVolver() {
+  const [clave, valor] = location.hash.slice(1).split("=");
+  if (clave === "guardado") {
+    history.replaceState(null, "", location.pathname);
+    pintar("Guardado", cuantos(Number(valor) || 1));
+    decir(`Listo: ${cuantos(Number(valor) || 1)} en <b>Fotos</b>. Pegá otro link cuando quieras.`);
+    entrada.value = "";
+    boton.textContent = "Guardar en Fotos";
+    actual = null;
+    return true;
+  }
+  if (clave === "fallo") {
+    history.replaceState(null, "", location.pathname);
+    pintar("No se guardó", "X");
+    decir('El atajo no pudo guardar el video. Fijate que se llame <b>VHS</b> y que tenga permiso para Fotos. <button class="enlace" type="button" onclick="document.querySelector(\'#como\').click()">Ver cómo armarlo</button>', true);
+    return true;
+  }
+  return false;
+}
+
+window.addEventListener("hashchange", alVolver);
+
 async function iniciar() {
   // Mismo tema (claro u oscuro) que se eligió en Lado B.
   try {
@@ -319,13 +320,14 @@ async function iniciar() {
 
   const publicada = await versionPublicada();
   if (publicada && publicada !== VERSION && !yaSeIntento(publicada)) {
-    // La recarga conserva el #link, así que no se pierde.
+    // La recarga conserva el #…, así que no se pierde.
     await Promise.all(ARCHIVOS.map((a) => fetch(a, { cache: "reload" }).catch(() => {})));
     location.reload();
     return;
   }
 
-  // Un link que llega en la dirección (vhs.html#https://x.com/…) se prepara solo.
+  if (alVolver()) return;
+  // Un link que llega en la dirección (vhs.html#https://x.com/…) se lee solo.
   const llegado = decodeURIComponent(location.hash.slice(1));
   if (idDePosteo(llegado)) {
     entrada.value = llegado;

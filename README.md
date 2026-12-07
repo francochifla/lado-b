@@ -21,7 +21,7 @@ La primera descarga abre el selector de carpetas de iOS (`pickFolder`); a-Shell 
 | `index.html`, `assets/` | El editor y el tutorial de la primera vez. HTML, CSS y JavaScript sin paso de compilación. |
 | `instalar.html` | Instalación y preguntas frecuentes. |
 | `mp3.py` | Corre en a-Shell mini. La web lo baja de GitHub Pages en cada uso, así que los cambios llegan solos. |
-| `vhs.html`, `assets/vhs.js` | VHS: videos de posteos de X (Twitter) a Fotos. Todo en la página, sin a-Shell: FxTwitter (o vxTwitter) da los mp4 en la mejor calidad, se bajan en la página y el menú de compartir de iOS los guarda con **Guardar video**. |
+| `vhs.html`, `assets/vhs.js` | VHS: videos de posteos de X (Twitter) a Fotos. Todo en la página, sin a-Shell: FxTwitter (o vxTwitter) da los mp4 en la mejor calidad, y la página abre el atajo de iOS **VHS**, que los baja y los guarda en Fotos (X no deja que una página baje sus videos). Cómo armar el atajo: en la misma página, abajo de todo. |
 | `ATAJO.md` | Atajo opcional para compartir desde la app de YouTube. |
 | `assets/config.js` | Link de la App Store y del atajo opcional. |
 
