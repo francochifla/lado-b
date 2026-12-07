@@ -162,6 +162,11 @@ function vistaInicio() {
       <li><span><b>Editá</b> título, artista, álbum y portada. Recortá intros si hace falta.</span></li>
       <li><span><b>Descargá</b>. Los mp3 quedan en tu carpeta, listos para Spotify.</span></li>
     </ol>
+    <a class="tarjeta atajo-vhs" href="vhs.html">
+      <span class="sello">VHS</span>
+      <span><b>¿Un video de X?</b><small>Pegá el link del posteo y guardalo en tu galería, con sonido.</small></span>
+      ${icono("flecha")}
+    </a>
     ${recientes.length ? `
     <div class="tarjeta">
       <h2>Recientes</h2>
@@ -1330,9 +1335,9 @@ window.addEventListener("hashchange", () => {
 // vuelven a bajar los archivos y se recarga. Al publicar, se cambia el número
 // acá y en version.json.
 
-const VERSION = "0.5.2";
+const VERSION = "0.6.0";
 const ARCHIVOS = ["./", "instalar.html", "manifest.webmanifest",
-  "assets/app.js", "assets/datos.js", "assets/servicios.js", "assets/config.js", "assets/estilo.css"];
+  "vhs.html", "assets/vhs.js", "assets/app.js", "assets/datos.js", "assets/servicios.js", "assets/config.js", "assets/estilo.css"];
 
 async function versionPublicada() {
   try {

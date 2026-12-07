@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>VHS · Lado B</title>
+  <meta name="description" content="Pegá el link de un posteo de X (Twitter) y guardá el video con sonido en tu galería.">
+  <meta name="theme-color" content="#f3ead9" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#1d1a17" media="(prefers-color-scheme: dark)">
+  <meta name="apple-mobile-web-app-title" content="VHS">
+  <link rel="icon" href="assets/icono.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="assets/icono-180.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,600;1,9..144,500;1,9..144,600&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap">
+  <link rel="stylesheet" href="assets/estilo.css">
+</head>
+<body>
+  <div class="pagina">
+    <header class="cabecera">
+      <a class="marca" href="vhs.html"><b>VHS</b><span>videos de X</span></a>
+      <a class="boton chico suave" href="./">Lado B</a>
+    </header>
+    <div class="rayas" aria-hidden="true"></div>
+    <main id="app">
+      <section class="inicio vhs">
+        <div>
+          <h1>De X a tu galería, <em>con sonido.</em></h1>
+          <p class="bajada">Pegá el link del posteo y guardá el video en Fotos. Nada más.</p>
+        </div>
+        <div id="tapa"></div>
+        <form class="pegar" id="form">
+          <label class="campo">
+            <span>Link del posteo</span>
+            <div class="fila">
+              <input class="entrada" name="link" type="url" inputmode="url" autocomplete="off" placeholder="https://x.com/..." required>
+              <button class="boton suave" type="button" id="pegar">Pegar</button>
+            </div>
+          </label>
+          <button class="boton primario ancho" type="submit" id="guardar">Guardar en Fotos</button>
+          <p class="nota" id="estado" role="status">En X: <b>Compartir</b> → <b>Copiar enlace</b>, y pegalo acá. Se abre el menú de compartir: tocá <b>Guardar video</b>.</p>
+        </form>
+      </section>
+    </main>
+    <p class="version" id="version"></p>
+  </div>
+  <noscript><p style="padding:16px">VHS necesita JavaScript activado.</p></noscript>
+  <script type="module" src="assets/vhs.js"></script>
+</body>
+</html>

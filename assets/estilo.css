@@ -763,3 +763,16 @@ dialog.hoja::backdrop { background: rgba(20, 16, 12, 0.45); }
   .tres { grid-template-columns: 1fr 1fr; }
   .guia .campos div { grid-template-columns: 1fr; gap: 2px; }
 }
+
+/* -------------------------------------------------------------------- VHS */
+
+.vhs .casete { max-width: 380px; }
+.nota.error { color: var(--rojo); }
+.atajo-vhs { display: flex; align-items: center; gap: 14px; text-decoration: none; color: inherit; }
+.atajo-vhs b { display: block; font: italic 600 20px/1.1 var(--serif); }
+.atajo-vhs small { color: var(--tinta-2); font-size: 14px; }
+.atajo-vhs .i { margin-left: auto; flex: none; color: var(--tinta-3); }
+.atajo-vhs .sello {
+  flex: none; display: grid; place-items: center; width: 56px; height: 40px; border-radius: 6px;
+  background: var(--tinta); color: var(--papel); font: 600 13px var(--mono); letter-spacing: 0.1em;
+}
