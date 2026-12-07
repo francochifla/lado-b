@@ -1335,7 +1335,7 @@ window.addEventListener("hashchange", () => {
 // vuelven a bajar los archivos y se recarga. Al publicar, se cambia el número
 // acá y en version.json.
 
-const VERSION = "0.6.1";
+const VERSION = "0.6.2";
 const ARCHIVOS = ["./", "instalar.html", "manifest.webmanifest",
   "vhs.html", "assets/vhs.js", "assets/app.js", "assets/datos.js", "assets/servicios.js", "assets/config.js", "assets/estilo.css"];
 
