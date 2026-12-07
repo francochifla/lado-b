@@ -9,7 +9,7 @@
 // videos se empiezan a bajar apenas se pega el link: cuando se toca
 // "Guardar en Fotos" ya están listos y el menú sale al instante.
 
-const VERSION = "0.6.2";
+const VERSION = "0.6.3";
 const ARCHIVOS = ["vhs.html", "assets/vhs.js", "assets/estilo.css"];
 
 const $ = (sel) => document.querySelector(sel);
@@ -83,7 +83,8 @@ export async function videosDelPosteo(id) {
 
 // Baja un mp4 entero avisando cuántos MB van.
 async function bajar(url, alAvanzar) {
-  const r = await fetch(url);
+  // X rechaza (403) los pedidos que dicen desde qué página vienen.
+  const r = await fetch(url, { referrerPolicy: "no-referrer" });
   if (!r.ok) throw new Error(`${r.status}`);
   const total = Number(r.headers.get("content-length")) || 0;
   if (!r.body) return r.blob();
